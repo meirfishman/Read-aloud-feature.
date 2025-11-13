@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Text-to-Speech Reader</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen,
+        Ubuntu, Cantarell, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .container {
+      background: white;
+      border-radius: 16px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+      max-width: 800px;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    .header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .header h1 {
+      font-size: 28px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .controls {
+      padding: 24px;
+      background: #f8f9fa;
+      border-bottom: 1px solid #e9ecef;
+    }
+
+    .control-row {
+      margin-bottom: 16px;
+    }
+
+    .control-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .button-group {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      background: #667eea;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 12px 24px;
+      font-size: 16px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      min-width: 100px;
+    }
+
+    button:hover:not(:disabled) {
+      background: #5568d3;
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+    }
+
+    button:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    button:disabled {
+      background: #cbd5e0;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    #editModeBtn {
+      background: #48bb78;
+    }
+
+    #editModeBtn:hover {
+      background: #38a169;
+    }
+
+    #editModeBtn.active {
+      background: #f56565;
+    }
+
+    #editModeBtn.active:hover {
+      background: #e53e3e;
+    }
+
+    select {
+      width: 100%;
+      padding: 12px;
+      border: 2px solid #e9ecef;
+      border-radius: 8px;
+      font-size: 16px;
+      background: white;
+      cursor: pointer;
+      transition: border-color 0.3s;
+    }
+
+    select:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+
+    .speed-control {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .speed-control label {
+      font-weight: 500;
+      color: #2d3748;
+      min-width: 50px;
+    }
+
+    .speed-control input[type="range"] {
+      flex: 1;
+      height: 6px;
+      border-radius: 3px;
+      background: #e9ecef;
+      outline: none;
+      -webkit-appearance: none;
+    }
+
+    .speed-control input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #667eea;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+
+    .speed-control input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+      box-shadow: 0 0 0 8px rgba(102, 126, 234, 0.1);
+    }
+
+    .speed-control input[type="range"]::-moz-range-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #667eea;
+      cursor: pointer;
+      border: none;
+      transition: all 0.3s;
+    }
+
+    .speed-value {
+      font-weight: 600;
+      color: #667eea;
+      min-width: 45px;
+      text-align: right;
+    }
+
+    .checkbox-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .checkbox-control input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      cursor: pointer;
+    }
+
+    .checkbox-control label {
+      font-size: 16px;
+      color: #2d3748;
+      cursor: pointer;
+    }
+
+    .text-container {
+      position: relative;
+    }
+
+    .edit-mode-indicator {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: #f56565;
+      color: white;
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 14px;
+      font-weight: 600;
+      z-index: 10;
+      box-shadow: 0 2px 8px rgba(245, 101, 101, 0.3);
+      display: none;
+      animation: fadeIn 0.3s;
+    }
+
+    .edit-mode-indicator.show {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(-10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .text-area {
+      padding: 24px;
+      min-height: 400px;
+      max-height: 600px;
+      overflow-y: auto;
+      font-size: 18px;
+      line-height: 1.8;
+      color: #2d3748;
+      cursor: default;
+      user-select: none;
+    }
+
+    .text-area.edit-mode {
+      cursor: text;
+      border: 3px solid #f56565;
+      user-select: text;
+    }
+
+    .text-area:focus {
+      outline: none;
+    }
+
+    .sentence {
+      display: inline;
+      padding: 2px 4px;
+      border-radius: 4px;
+      transition: background-color 0.3s, color 0.3s;
+      cursor: pointer;
+    }
+
+    .sentence:hover {
+      background: #e6f7ff;
+    }
+
+    .sentence.highlight {
+      background: #4caf50;
+      color: white;
+      font-weight: 500;
+    }
+
+    @media (max-width: 768px) {
+      body {
+        padding: 10px;
+      }
+
+      .header h1 {
+        font-size: 24px;
+      }
+
+      .controls {
+        padding: 16px;
+      }
+
+      .button-group {
+        flex-direction: column;
+      }
+
+      button {
+        width: 100%;
+        min-height: 44px;
+      }
+
+      .text-area {
+        padding: 16px;
+        font-size: 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>📖 Text-to-Speech Reader</h1>
+    </div>
+
+    <div class="controls">
+      <div class="control-row button-group">
+        <button id="playBtn">▶️ Play</button>
+        <button id="pauseBtn" disabled>⏸️ Pause</button>
+        <button id="stopBtn" disabled>⏹️ Stop</button>
+        <button id="editModeBtn">✏️ Edit Mode</button>
+      </div>
+
+      <div class="control-row">
+        <select id="voiceSelect">
+          <option>Loading voices...</option>
+        </select>
+      </div>
+
+      <div class="control-row">
+        <div class="speed-control">
+          <label for="speedSlider">Speed:</label>
+          <input
+            type="range"
+            id="speedSlider"
+            min="0.5"
+            max="4"
+            step="0.1"
+            value="1"
+          />
+          <span class="speed-value" id="speedValue">1.0x</span>
+        </div>
+        <div class="checkbox-control">
+          <input type="checkbox" id="autoScroll" />
+          <label for="autoScroll">Auto-scroll</label>
+        </div>
+      </div>
+    </div>
+
+    <div class="text-container">
+      <div class="edit-mode-indicator" id="editModeIndicator">✏️ EDIT MODE</div>
+      <div class="text-area" id="textArea">
+        The quick brown fox jumps over the lazy dog. This is a sample text to
+        demonstrate the text-to-speech reader. You can edit this text, select
+        different voices, and control the reading speed. Single-click any
+        sentence to jump to it. Double-click to start reading from that point.
+        Press spacebar to play or pause.
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== STATE ====================
+    const state = {
+      isEditMode: false,
+      isPlaying: false,
+      isPaused: false,
+      sentences: [],
+      currentIndex: -1,
+      speed: 1.0,
+      currentVoice: null,
+      autoScroll: false,
+      plainText: "",
+      utterance: null,
+      hasSpeechSupport:
+        "speechSynthesis" in window &&
+        "SpeechSynthesisUtterance" in window,
+    };
+
+    // ==================== DOM ELEMENTS ====================
+    const playBtn = document.getElementById("playBtn");
+    const pauseBtn = document.getElementById("pauseBtn");
+    const stopBtn = document.getElementById("stopBtn");
+    const editModeBtn = document.getElementById("editModeBtn");
+    const voiceSelect = document.getElementById("voiceSelect");
+    const speedSlider = document.getElementById("speedSlider");
+    const speedValue = document.getElementById("speedValue");
+    const autoScrollCheckbox = document.getElementById("autoScroll");
+    const textArea = document.getElementById("textArea");
+    const editModeIndicator = document.getElementById("editModeIndicator");
+
+    let availableVoices = [];
+
+    // ==================== VOICES ====================
+    function populateVoiceSelect(voices) {
+      const previousSelection = voiceSelect.value;
+      voiceSelect.innerHTML = "";
+
+      if (!voices.length) {
+        const option = document.createElement("option");
+        option.textContent = "No voices available";
+        option.disabled = true;
+        option.selected = true;
+        voiceSelect.appendChild(option);
+        return;
+      }
+
+      const premiumKeywords = ["premium", "enhanced", "neural", "google", "natural"];
+
+      voices.sort((a, b) => {
+        const aPremium = premiumKeywords.some((k) =>
+          a.name.toLowerCase().includes(k)
+        );
+        const bPremium = premiumKeywords.some((k) =>
+          b.name.toLowerCase().includes(k)
+        );
+        if (aPremium && !bPremium) return -1;
+        if (!aPremium && bPremium) return 1;
+        return a.name.localeCompare(b.name);
+      });
+
+      voices.forEach((voice) => {
+        const option = document.createElement("option");
+        option.value = voice.voiceURI;
+        const premium = premiumKeywords.some((k) =>
+          voice.name.toLowerCase().includes(k)
+        )
+          ? "⭐ "
+          : "";
+        option.textContent = `${premium}${voice.name} (${voice.lang})`;
+        voiceSelect.appendChild(option);
+      });
+
+      // Restore selection if possible
+      let selectedVoice =
+        voices.find((v) => v.voiceURI === previousSelection) || voices[0];
+
+      state.currentVoice = selectedVoice;
+      voiceSelect.value = selectedVoice.voiceURI;
+      availableVoices = voices;
+    }
+
+    function loadVoices() {
+      if (!state.hasSpeechSupport) return;
+      const allVoices = speechSynthesis.getVoices() || [];
+      if (!allVoices.length) return;
+
+      let englishVoices = allVoices.filter((v) => v.lang && v.lang.startsWith("en"));
+      if (!englishVoices.length) {
+        // Fallback: use all voices if no English ones found
+        englishVoices = allVoices.slice();
+      }
+
+      populateVoiceSelect(englishVoices);
+    }
+
+    // ==================== TEXT PARSING ====================
+    function parseIntoSentences(text) {
+      // Reasonable sentence splitter: keeps punctuation attached
+      const regex = /[^.!?]+[.!?]+[\])'"”’]*\s*|[^.!?]+$/g;
+      const matches = text.match(regex) || [];
+      return matches.map((s) => s.trim()).filter((s) => s.length > 0);
+    }
+
+    function rebuildSentences() {
+      state.sentences = parseIntoSentences(state.plainText);
+    }
+
+    function renderAsReadMode() {
+      rebuildSentences();
+
+      if (!state.sentences.length) {
+        textArea.innerHTML =
+          '<span style="color: #999;">Enter some text to begin...</span>';
+        return;
+      }
+
+      textArea.innerHTML = "";
+      state.sentences.forEach((sentence, i) => {
+        const span = document.createElement("span");
+        span.className = "sentence";
+        span.dataset.index = i;
+        span.textContent = sentence;
+        textArea.appendChild(span);
+
+        if (i < state.sentences.length - 1) {
+          textArea.appendChild(document.createTextNode(" "));
+        }
+      });
+    }
+
+    // ==================== HIGHLIGHTING ====================
+    function clearHighlight() {
+      document.querySelectorAll(".sentence.highlight").forEach((el) => {
+        el.classList.remove("highlight");
+      });
+    }
+
+    function highlightSentence(index) {
+      clearHighlight();
+      const target = textArea.querySelector(`.sentence[data-index="${index}"]`);
+      if (!target) return;
+      target.classList.add("highlight");
+
+      if (state.autoScroll) {
+        target.scrollIntoView({
+          behavior: "smooth",
+          block: "center",
+          inline: "nearest",
+        });
+      }
+    }
+
+    // ==================== SPEECH ====================
+    function speakSentence(index) {
+      if (!state.hasSpeechSupport) return;
+      if (index < 0 || index >= state.sentences.length) {
+        stopReading();
+        return;
+      }
+
+      const text = state.sentences[index];
+      const utterance = new SpeechSynthesisUtterance(text);
+
+      utterance.voice = state.currentVoice || null;
+      utterance.rate = state.speed;
+      utterance.pitch = 1;
+      utterance.volume = 1;
+
+      state.currentIndex = index;
+      state.utterance = utterance;
+      highlightSentence(index);
+
+      utterance.onend = () => {
+        // Ignore events from old utterances
+        if (utterance !== state.utterance) return;
+        if (!state.isPlaying || state.isPaused) return;
+        speakSentence(index + 1);
+      };
+
+      utterance.onerror = () => {
+        if (utterance !== state.utterance) return;
+        if (!state.isPlaying || state.isPaused) return;
+        // Attempt to continue
+        speakSentence(index + 1);
+      };
+
+      speechSynthesis.speak(utterance);
+    }
+
+    // ==================== PLAYBACK CONTROLS ====================
+    function startPlaying(startIndex) {
+      if (!state.hasSpeechSupport) return;
+
+      // Exit edit mode if needed
+      if (state.isEditMode) {
+        exitEditMode();
+      }
+
+      // Ensure we have text
+      state.plainText = (state.plainText || "").trim();
+      if (!state.plainText) {
+        alert("Please enter some text first.");
+        return;
+      }
+
+      if (!state.sentences.length) {
+        renderAsReadMode();
+      }
+
+      if (!state.sentences.length) {
+        alert("Unable to split text into sentences. Please try different text.");
+        return;
+      }
+
+      state.isPlaying = true;
+      state.isPaused = false;
+
+      let index;
+      if (typeof startIndex === "number") {
+        index = startIndex;
+      } else if (
+        state.currentIndex >= 0 &&
+        state.currentIndex < state.sentences.length
+      ) {
+        index = state.currentIndex;
+      } else {
+        index = 0;
+      }
+
+      // Cancel any ongoing speech and start fresh from target index
+      speechSynthesis.cancel();
+      speakSentence(index);
+      updateButtons();
+    }
+
+    function pauseReading() {
+      if (!state.hasSpeechSupport) return;
+      if (speechSynthesis.speaking && !speechSynthesis.paused) {
+        speechSynthesis.pause();
+        state.isPaused = true;
+        updateButtons();
+      }
+    }
+
+    function resumeReading() {
+      if (!state.hasSpeechSupport) return;
+      if (speechSynthesis.paused) {
+        speechSynthesis.resume();
+        state.isPaused = false;
+        updateButtons();
+      }
+    }
+
+    function stopReading() {
+      if (state.hasSpeechSupport) {
+        speechSynthesis.cancel();
+      }
+      state.isPlaying = false;
+      state.isPaused = false;
+      state.currentIndex = -1;
+      state.utterance = null;
+      clearHighlight();
+      updateButtons();
+    }
+
+    function updateButtons() {
+      if (!state.hasSpeechSupport) {
+        playBtn.disabled = true;
+        pauseBtn.disabled = true;
+        stopBtn.disabled = true;
+        return;
+      }
+
+      if (state.isEditMode) {
+        playBtn.disabled = true;
+        pauseBtn.disabled = true;
+        stopBtn.disabled = true;
+        return;
+      }
+
+      if (state.isPlaying && !state.isPaused) {
+        playBtn.disabled = true;
+        pauseBtn.disabled = false;
+        stopBtn.disabled = false;
+        playBtn.textContent = "▶️ Play";
+      } else if (state.isPaused) {
+        playBtn.disabled = false;
+        pauseBtn.disabled = true;
+        stopBtn.disabled = false;
+        playBtn.textContent = "▶️ Resume";
+      } else {
+        playBtn.disabled = false;
+        pauseBtn.disabled = true;
+        stopBtn.disabled = true;
+        playBtn.textContent = "▶️ Play";
+      }
+    }
+
+    // ==================== EDIT MODE ====================
+    function enterEditMode() {
+      // Stop playback
+      if (state.isPlaying || state.isPaused) {
+        stopReading();
+      }
+
+      state.isEditMode = true;
+      textArea.contentEditable = "true";
+      textArea.classList.add("edit-mode");
+      editModeIndicator.classList.add("show");
+      editModeBtn.classList.add("active");
+      editModeBtn.textContent = "✅ Done Editing";
+
+      // Show plain text in the editor
+      textArea.textContent = state.plainText || textArea.textContent.trim();
+
+      // Focus & select all
+      textArea.focus();
+      const range = document.createRange();
+      range.selectNodeContents(textArea);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+
+      updateButtons();
+    }
+
+    function exitEditMode() {
+      state.isEditMode = false;
+      textArea.contentEditable = "false";
+      textArea.classList.remove("edit-mode");
+      editModeIndicator.classList.remove("show");
+      editModeBtn.classList.remove("active");
+      editModeBtn.textContent = "✏️ Edit Mode";
+
+      // Save edited text and rebuild
+      state.plainText = textArea.textContent.trim();
+      state.currentIndex = -1;
+      renderAsReadMode();
+      updateButtons();
+    }
+
+    // ==================== EVENT HANDLERS ====================
+    editModeBtn.addEventListener("click", () => {
+      if (state.isEditMode) {
+        exitEditMode();
+      } else {
+        enterEditMode();
+      }
+    });
+
+    playBtn.addEventListener("click", () => {
+      if (state.isPaused) {
+        resumeReading();
+      } else {
+        startPlaying();
+      }
+    });
+
+    pauseBtn.addEventListener("click", pauseReading);
+    stopBtn.addEventListener("click", stopReading);
+
+    voiceSelect.addEventListener("change", (e) => {
+      const uri = e.target.value;
+      const voice = availableVoices.find((v) => v.voiceURI === uri);
+      if (voice) {
+        state.currentVoice = voice;
+
+        // If currently playing, restart current sentence with new voice
+        if (state.isPlaying && !state.isPaused && state.currentIndex >= 0) {
+          speechSynthesis.cancel();
+          speakSentence(state.currentIndex);
+        }
+      }
+    });
+
+    speedSlider.addEventListener("input", (e) => {
+      const value = parseFloat(e.target.value);
+      state.speed = isNaN(value) ? 1 : value;
+      speedValue.textContent = state.speed.toFixed(1) + "x";
+
+      if (state.isPlaying && !state.isPaused && state.currentIndex >= 0) {
+        speechSynthesis.cancel();
+        speakSentence(state.currentIndex);
+      }
+    });
+
+    autoScrollCheckbox.addEventListener("change", (e) => {
+      state.autoScroll = e.target.checked;
+    });
+
+    // Click on sentence: move cursor / jump
+    textArea.addEventListener("click", (e) => {
+      if (state.isEditMode) return;
+
+      const sentenceEl = e.target.closest(".sentence");
+      if (!sentenceEl) return;
+
+      const index = parseInt(sentenceEl.dataset.index, 10);
+      if (Number.isNaN(index)) return;
+
+      state.currentIndex = index;
+      highlightSentence(index);
+
+      if (state.isPlaying && !state.isPaused) {
+        speechSynthesis.cancel();
+        speakSentence(index);
+      }
+    });
+
+    // Double-click: start reading from there
+    textArea.addEventListener("dblclick", (e) => {
+      if (state.isEditMode) return;
+      e.preventDefault();
+
+      const sentenceEl = e.target.closest(".sentence");
+      if (!sentenceEl) return;
+
+      const index = parseInt(sentenceEl.dataset.index, 10);
+      if (Number.isNaN(index)) return;
+
+      stopReading();
+      startPlaying(index);
+    });
+
+    // Spacebar toggles play/pause
+    document.addEventListener("keydown", (e) => {
+      if (e.code !== "Space" && e.key !== " ") return;
+      if (state.isEditMode) return;
+
+      const tag = e.target.tagName;
+      if (
+        ["INPUT", "TEXTAREA", "SELECT", "BUTTON"].includes(tag) ||
+        e.target.contentEditable === "true"
+      ) {
+        return;
+      }
+
+      e.preventDefault();
+      e.stopPropagation();
+
+      if (!state.isPlaying) {
+        startPlaying();
+      } else if (state.isPaused) {
+        resumeReading();
+      } else {
+        pauseReading();
+      }
+    });
+
+    // Prevent text selection when not editing
+    textArea.addEventListener("selectstart", (e) => {
+      if (!state.isEditMode) {
+        e.preventDefault();
+      }
+    });
+
+    // ==================== INITIALIZATION ====================
+    function initialize() {
+      state.plainText = textArea.textContent.trim();
+      renderAsReadMode();
+      updateButtons();
+
+      if (!state.hasSpeechSupport) {
+        alert(
+          "Your browser doesn't support text-to-speech. Please use a modern browser like Chrome, Firefox, or Safari."
+        );
+        return;
+      }
+
+      loadVoices();
+      if (typeof speechSynthesis.onvoiceschanged !== "undefined") {
+        speechSynthesis.onvoiceschanged = loadVoices;
+      }
+    }
+
+    initialize();
+  </script>
+</body>
+</html>
